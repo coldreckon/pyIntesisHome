@@ -395,6 +395,64 @@ async def test_local_ac_status(local_controller):
     assert "unknown_uid_acStatus" not in local_controller.get_device(MOCK_DEVICE_ID)
 
 
+@pytest.mark.asyncio
+async def test_local_cloud_link(local_controller):
+    """Cloud link status (tcpServerLNK) is exposed; 1 = cloud connected."""
+    assert local_controller.get_cloud_link(MOCK_DEVICE_ID) == 1
+
+
+@pytest.mark.asyncio
+async def test_local_last_error(local_controller):
+    """Gateway lastError is exposed, distinct from get_error()."""
+    assert local_controller.get_last_error(MOCK_DEVICE_ID) == 0
+
+
+@pytest.mark.asyncio
+async def test_local_rssi_from_getinfo(local_controller):
+    """RSSI is unavailable as a local datapoint but is present in getinfo, so
+    get_rssi works in local mode via the info refresh."""
+    assert local_controller.get_rssi(MOCK_DEVICE_ID) == -53
+
+
+@pytest.mark.asyncio
+async def test_local_fw_version_enriched(local_controller):
+    """Local firmware reflects the full getinfo fwVersion string, not just the
+    WiFi module's wlanFwVersion."""
+    assert (
+        local_controller.get_fw_version(MOCK_DEVICE_ID) == "1.4.7; 1.3.3; 1.5; 1.0.1.0"
+    )
+
+
+@pytest.mark.asyncio
+async def test_local_info_refresh_refires():
+    """The getinfo refresh must re-run from the updater loop, not only once at
+    connect."""
+    async with aiohttp.ClientSession() as session:
+        controller = IntesisHomeLocal(
+            MOCK_HOST,
+            MOCK_USER,
+            MOCK_PASS,
+            websession=session,
+        )
+        controller._scan_interval = 0.01
+        controller._info_refresh_interval = 0
+        await controller.connect()
+
+        calls = []
+        original_get_info = controller.get_info
+
+        async def counting_get_info():
+            calls.append(1)
+            return await original_get_info()
+
+        controller.get_info = counting_get_info
+        try:
+            await wait_until(lambda: len(calls) >= 1)
+        finally:
+            await controller.stop()
+        assert calls
+
+
 @pytest_asyncio.fixture
 async def fast_local_controller():
     """A connected local controller with the updater timings compressed.

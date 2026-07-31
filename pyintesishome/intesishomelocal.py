@@ -46,6 +46,11 @@ class IntesisHomeLocal(IntesisBase):
         self._consecutive_failures = 0
         self._last_success: float = 0.0
         self._running = False
+        # Gateway info (acStatus, cloud link, RSSI, firmware) comes from the
+        # getinfo command rather than getdatapointvalue and changes slowly, so
+        # it is refreshed on a longer cadence than the datapoint poll.
+        self._info_refresh_interval = 60
+        self._last_info_refresh: float = 0.0
         self._device_id: str = ""
         self._values: dict = {}
         self._info: dict = {}
@@ -157,6 +162,7 @@ class IntesisHomeLocal(IntesisBase):
                     self._register_poll_success()
                     for uid, value in values.items():
                         self._update_device_state(self._device_id, uid, value)
+                    await self._refresh_info_if_due()
                 else:
                     self._register_poll_failure()
 
@@ -354,6 +360,9 @@ class IntesisHomeLocal(IntesisBase):
         self._consecutive_failures = 0
         self._last_success = self._event_loop.time()
         self._last_successful_update = datetime.now(timezone.utc)
+        # poll_status() has just populated the getinfo fields, so start the
+        # refresh clock now rather than re-fetching on the first updater tick.
+        self._last_info_refresh = self._event_loop.time()
         self._connected = True
         self._running = True
         _LOGGER.debug("Starting updater task")
@@ -380,10 +389,20 @@ class IntesisHomeLocal(IntesisBase):
     def _update_info_state(self):
         """Store getinfo-sourced fields onto the device.
 
-        acStatus is the gateway-to-AC link status (0 = the gateway is
-        communicating with the indoor unit). It comes from the getinfo
-        response, not a datapoint, so it must be stored directly rather than
-        through _update_device_state (which only understands integer uids).
+        These come from the getinfo response rather than datapoints, so they
+        must be stored directly rather than through _update_device_state
+        (which only understands integer uids):
+
+        - acStatus: gateway-to-AC link status (0 = the gateway is
+          communicating with the indoor unit).
+        - tcpServerLNK: cloud link status (1 = connected to the Intesis cloud).
+        - lastError: the gateway's last error code (distinct from the
+          error_code datapoint that get_error() reads).
+        - rssi: cloud-only as datapoint uid 60002, so locally it is only
+          available here.
+        - fwVersion: the full module version string, richer than the
+          wlanFwVersion set at device creation.
+
         Each field is guarded by a presence check so a partial getinfo
         response never nulls a previously good value.
         """
@@ -393,6 +412,34 @@ class IntesisHomeLocal(IntesisBase):
         device = self._devices[self._device_id]
         if "acStatus" in info:
             device["ac_status"] = info.get("acStatus")
+        if "tcpServerLNK" in info:
+            device["cloud_link"] = info.get("tcpServerLNK")
+        if "lastError" in info:
+            device["last_error"] = info.get("lastError")
+        self._update_rssi(self._device_id, info.get("rssi"))
+        fw_version = info.get("fwVersion") or info.get("wlanFwVersion")
+        if fw_version:
+            device["fw_version"] = fw_version
+
+    async def _refresh_info_if_due(self):
+        """Periodically re-read getinfo to keep acStatus/cloud link/RSSI fresh.
+
+        Called only from the updater's success path, so it never runs against a
+        device that is already failing, and it reuses the existing
+        authenticated session to stay within the gateway's single-session
+        limit. A failure here is logged and swallowed: the datapoint poll it
+        follows already succeeded, so it must not flip the device to
+        disconnected.
+        """
+        now = self._event_loop.time()
+        if now - self._last_info_refresh < self._info_refresh_interval:
+            return
+        self._last_info_refresh = now
+        try:
+            await self.get_info()
+            self._update_info_state()
+        except IHConnectionError as exc:
+            _LOGGER.debug("getinfo refresh failed for %s: %s", self._host, exc)
 
     async def poll_status(self, sendcallback=False):
         """Get device info for setup purposes.

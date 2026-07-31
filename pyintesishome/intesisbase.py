@@ -570,6 +570,24 @@ class IntesisBase:
         """
         return self.get_device_property(device_id, "ac_status")
 
+    def get_cloud_link(self, device_id):
+        """Public method returns the gateway-to-cloud link status.
+
+        Returns the raw value: 1 means the gateway is connected to the Intesis
+        cloud. Populated for local (IntesisHomeLocal) connections from the
+        getinfo response; None where the connection type does not report it.
+        """
+        return self.get_device_property(device_id, "cloud_link")
+
+    def get_last_error(self, device_id):
+        """Public method returns the gateway's last error code.
+
+        This is the raw getinfo lastError value, distinct from get_error(),
+        which maps the error_code datapoint through ERROR_MAP. Populated for
+        local (IntesisHomeLocal) connections; None where not reported.
+        """
+        return self.get_device_property(device_id, "last_error")
+
     def get_vertical_swing(self, device_id) -> str:
         """Public method returns the current vertical vane setting."""
         swing = self.get_device_property(device_id, "vvane")
