@@ -387,6 +387,14 @@ async def test_local_unsupported_datapoint_is_none(local_controller):
         assert device[name] is None
 
 
+@pytest.mark.asyncio
+async def test_local_ac_status(local_controller):
+    """Gateway-to-AC link status is exposed under a real key and getter, not
+    the old unknown_uid_acStatus junk key."""
+    assert local_controller.get_ac_status(MOCK_DEVICE_ID) == 0
+    assert "unknown_uid_acStatus" not in local_controller.get_device(MOCK_DEVICE_ID)
+
+
 @pytest_asyncio.fixture
 async def fast_local_controller():
     """A connected local controller with the updater timings compressed.

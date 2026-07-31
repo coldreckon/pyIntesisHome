@@ -377,6 +377,23 @@ class IntesisHomeLocal(IntesisBase):
         self._info = response["info"]
         return self._info
 
+    def _update_info_state(self):
+        """Store getinfo-sourced fields onto the device.
+
+        acStatus is the gateway-to-AC link status (0 = the gateway is
+        communicating with the indoor unit). It comes from the getinfo
+        response, not a datapoint, so it must be stored directly rather than
+        through _update_device_state (which only understands integer uids).
+        Each field is guarded by a presence check so a partial getinfo
+        response never nulls a previously good value.
+        """
+        if not self._device_id or self._device_id not in self._devices:
+            return
+        info = self._info or {}
+        device = self._devices[self._device_id]
+        if "acStatus" in info:
+            device["ac_status"] = info.get("acStatus")
+
     async def poll_status(self, sendcallback=False):
         """Get device info for setup purposes.
 
@@ -413,7 +430,7 @@ class IntesisHomeLocal(IntesisBase):
             await self.get_datapoints()
             _LOGGER.debug(repr(self._devices))
 
-            self._update_device_state(self._device_id, "acStatus", info.get("acStatus"))
+            self._update_info_state()
 
             if sendcallback:
                 await self._send_update_callback(str(self._device_id))

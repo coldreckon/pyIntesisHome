@@ -560,6 +560,16 @@ class IntesisBase:
         rssi = self.get_device_property(device_id, "rssi")
         return rssi
 
+    def get_ac_status(self, device_id):
+        """Public method returns the gateway-to-AC link status.
+
+        Returns the raw value: 0 means the gateway is communicating with the
+        indoor unit. Populated for local (IntesisHomeLocal) connections from
+        the getinfo response; None where the connection type does not report
+        it.
+        """
+        return self.get_device_property(device_id, "ac_status")
+
     def get_vertical_swing(self, device_id) -> str:
         """Public method returns the current vertical vane setting."""
         swing = self.get_device_property(device_id, "vvane")
