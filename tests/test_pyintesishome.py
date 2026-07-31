@@ -362,6 +362,21 @@ async def test_local_controller_id(local_controller):
     assert local_controller.controller_id == MOCK_DEVICE_ID.lower()
 
 
+@pytest.mark.asyncio
+async def test_local_unsupported_datapoint_is_none(local_controller):
+    """A datapoint whose getdatapointvalue status is non-zero is unsupported;
+    its junk value (0) must surface as None rather than a real reading."""
+    device = local_controller.get_device(MOCK_DEVICE_ID)
+    for name in (
+        "mainenance_w_reset",
+        "mainenance_wo_reset",
+        "filter_clean",
+        "filter_due_hours",
+    ):
+        assert name in device
+        assert device[name] is None
+
+
 @pytest_asyncio.fixture
 async def fast_local_controller():
     """A connected local controller with the updater timings compressed.

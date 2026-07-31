@@ -247,10 +247,11 @@ def local_api_callback(url, **kwargs):
                         {"uid": 36, "value": MOCK_VAL_MAX_SET, "status": 0},
                         {"uid": 37, "value": MOCK_VAL_OUT_TEMP, "status": 0},
                         {"uid": 42, "value": MOCK_VAL_PRESET, "status": 0},
-                        {"uid": 181, "value": 0, "status": 0},
-                        {"uid": 182, "value": 0, "status": 0},
-                        {"uid": 183, "value": 0, "status": 0},
-                        {"uid": 184, "value": 0, "status": 0},
+                        # Unsupported on this unit: status 1, value is junk (0).
+                        {"uid": 181, "value": 0, "status": 1},
+                        {"uid": 182, "value": 0, "status": 1},
+                        {"uid": 183, "value": 0, "status": 1},
+                        {"uid": 184, "value": 0, "status": 1},
                     ]
                 },
             },

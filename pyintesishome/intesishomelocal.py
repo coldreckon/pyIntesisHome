@@ -71,7 +71,15 @@ class IntesisHomeLocal(IntesisBase):
         response = await self._request(LOCAL_CMD_GET_DP_VALUE, uid="all")
 
         if response and "dpval" in response:
-            self._values = {dpval["uid"]: dpval["value"] for dpval in response["dpval"]}
+            # A datapoint's "status" field reports whether its value is valid.
+            # status 0 means the value is real; a non-zero status means the
+            # datapoint is unsupported/unavailable on this unit, in which case
+            # "value" is meaningless (typically 0). Treat those as None so an
+            # unsupported datapoint doesn't masquerade as a genuine reading.
+            self._values = {
+                dpval["uid"]: (dpval["value"] if dpval.get("status", 0) == 0 else None)
+                for dpval in response["dpval"]
+            }
             return self._values
         return {}
 
