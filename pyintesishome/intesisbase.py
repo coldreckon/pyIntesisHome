@@ -581,7 +581,10 @@ class IntesisBase:
     def get_error(self, device_id) -> str:
         """Public method returns the current error code + description."""
         error_code = self.get_device_property(device_id, "error_code")
-        if error_code is None or error_code not in ERROR_MAP:
+        # A zero (or missing) error code means no fault. ERROR_MAP maps 0 to a
+        # spurious "H00: No abnormality detected", which would otherwise be
+        # returned as a truthy error string when nothing is actually wrong.
+        if not error_code or error_code not in ERROR_MAP:
             return None
         remote_code = ERROR_MAP[error_code]["code"]
         error_desc = ERROR_MAP[error_code]["desc"]

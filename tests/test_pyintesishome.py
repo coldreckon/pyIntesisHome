@@ -263,9 +263,19 @@ async def test_get_run_hours(controller):
 
 @pytest.mark.asyncio
 async def test_get_error(controller):
+    """error_code 0 means no fault and must return None, not the spurious
+    'H00: No abnormality detected' from the Panasonic ERROR_MAP."""
     result = controller.get_error(MOCK_DEVICE_ID)
-    assert isinstance(result, str)
-    assert result == "H00: No abnormality detected"
+    assert result is None
+
+
+@pytest.mark.asyncio
+async def test_get_error_known_code(local_controller):
+    """A genuine, mapped error code still resolves to its description."""
+    device = local_controller.get_device(MOCK_DEVICE_ID)
+    device["error_code"] = 20
+    result = local_controller.get_error(MOCK_DEVICE_ID)
+    assert result == "H90: Indoor / outdoor abnormal communication"
 
 
 @pytest.mark.asyncio
